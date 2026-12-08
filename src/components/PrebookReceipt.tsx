@@ -33,7 +33,13 @@ export function PrebookReceipt({ receipt, onNew }: { receipt: Receipt; onNew: ()
       <div className="print-receipt overflow-hidden rounded-2xl border border-kedar-navy/10 bg-white shadow-card">
         <div className="flex items-center justify-between gap-4 bg-kedar-navy px-6 py-5 text-white print:bg-white print:text-kedar-navy">
           <div className="flex items-center gap-3">
-            <Image src="/images/logo.png" alt="" width={44} height={44} className="h-11 w-11 object-contain" />
+            <Image
+              src="/images/logo.png"
+              alt=""
+              width={88}
+              height={88}
+              className="h-11 w-11 shrink-0 rounded-full object-contain"
+            />
             <div>
               <p className="font-serif text-lg font-semibold">{SITE.name}</p>
               <p className="text-xs text-white/70 print:text-kedar-navy/60">{SITE.tagline}</p>

@@ -21,7 +21,13 @@ export function Footer() {
       <div className="section-container relative z-10 grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <Image src="/images/logo.png" alt={SITE.name} width={44} height={44} className="rounded-full" />
+            <Image
+              src="/images/logo.png"
+              alt={SITE.name}
+              width={88}
+              height={88}
+              className="h-11 w-11 shrink-0 rounded-full object-contain ring-2 ring-kedar-gold/40"
+            />
             <div>
               <p className="font-serif text-lg font-bold text-kedar-gold">Kedar Foundation</p>
               <p className="text-xs text-white/60">Empowering communities, enriching lives</p>

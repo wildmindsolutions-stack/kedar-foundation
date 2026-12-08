@@ -12,6 +12,8 @@ interface ProductImageProps {
   iconClassName?: string;
   /** Catalogue cards use the presentation shot, fitted so the whole pack shows. */
   presentation?: boolean;
+  /** Fit the whole image in the frame so the pack and its logo are never cropped. */
+  contain?: boolean;
 }
 
 export function ProductImage({
@@ -21,6 +23,7 @@ export function ProductImage({
   priority = false,
   iconClassName = 'h-10 w-10',
   presentation = false,
+  contain = false,
 }: ProductImageProps) {
   const src = presentation
     ? getProductPresentationPath(product) ?? resolveProductImageUrl(product)
@@ -45,7 +48,10 @@ export function ProductImage({
         src={src}
         alt={product.name}
         fill
-        className={presentation ? 'object-contain object-center p-2' : 'object-cover object-center'}
+        className={cn(
+          presentation || contain ? 'object-contain object-center' : 'object-cover object-center',
+          presentation && 'p-2',
+        )}
         sizes={sizes}
         priority={priority}
       />

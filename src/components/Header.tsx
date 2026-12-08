@@ -32,13 +32,13 @@ export function Header() {
         <div className="section-container flex h-16 items-center justify-between sm:h-20">
           {/* Brand */}
           <Link href="/" className="group flex items-center gap-3" onClick={() => setOpen(false)}>
-            <span className="relative">
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-kedar-gold/50 transition-all duration-300 group-hover:ring-kedar-gold sm:h-12 sm:w-12">
               <Image
                 src="/images/logo.png"
                 alt={SITE.name}
-                width={48}
-                height={48}
-                className="h-10 w-10 rounded-full object-cover ring-2 ring-kedar-gold/40 transition-all duration-300 group-hover:ring-kedar-gold sm:h-12 sm:w-12"
+                width={96}
+                height={96}
+                className="h-full w-full object-contain"
                 priority
               />
             </span>

@@ -329,13 +329,14 @@ export function PrebookForm({
                     q > 0 ? 'border-kedar-gold ring-2 ring-kedar-gold/30' : 'border-kedar-navy/10 hover:shadow-lifted',
                   )}
                 >
-                  <div className="relative aspect-[4/3]">
+                  <div className="relative aspect-[4/5] bg-white">
                     <ProductImage
                       product={{ slug: p.id, name: displayName || p.name, imageUrl: p.imageUrl, category: p.category }}
-                      sizes="(max-width: 640px) 100vw, 33vw"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                      contain
                     />
                     {p.packSize && (
-                      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-kedar-navy shadow">
+                      <span className="absolute left-3 top-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-kedar-navy shadow">
                         {p.packSize}
                       </span>
                     )}
