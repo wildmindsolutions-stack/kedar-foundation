@@ -5,7 +5,7 @@ import type { StoreProduct } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface ProductImageProps {
-  product: Pick<StoreProduct, 'slug' | 'name' | 'imageUrl' | 'category'>;
+  product: Pick<StoreProduct, 'name' | 'imageUrl' | 'category'> & { slug?: string };
   className?: string;
   sizes?: string;
   priority?: boolean;

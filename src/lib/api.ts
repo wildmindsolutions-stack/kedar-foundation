@@ -1,5 +1,23 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
+/** Safari-safe timeout + optional parent signal (no AbortSignal.any / AbortSignal.timeout). */
+export function withTimeoutSignal(parent: AbortSignal | undefined, ms: number) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  const onAbort = () => ctrl.abort();
+  if (parent) {
+    if (parent.aborted) ctrl.abort();
+    else parent.addEventListener('abort', onAbort, { once: true });
+  }
+  return {
+    signal: ctrl.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      parent?.removeEventListener('abort', onAbort);
+    },
+  };
+}
+
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit & { token?: string; timeoutMs?: number },
@@ -13,21 +31,24 @@ export async function apiFetch<T>(
     (headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    // Fail fast instead of hanging (e.g. when the API is unreachable during
-    // static build) so callers can fall back to local data.
-    signal: init.signal ?? AbortSignal.timeout(timeoutMs),
-    ...((init.method === 'GET' || !init.method) && !init.cache ? { next: { revalidate: 60 } } : {}),
-  });
+  const { signal, cleanup } = withTimeoutSignal(init.signal ?? undefined, timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      signal,
+      ...((init.method === 'GET' || !init.method) && !init.cache ? { next: { revalidate: 60 } } : {}),
+    });
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Request failed (${res.status})`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.message || `Request failed (${res.status})`);
+    }
+
+    return res.json() as Promise<T>;
+  } finally {
+    cleanup();
   }
-
-  return res.json() as Promise<T>;
 }
 
 export { API_BASE };

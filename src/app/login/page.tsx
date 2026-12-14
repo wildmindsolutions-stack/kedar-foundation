@@ -5,12 +5,8 @@ import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { LogIn, UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { SITE } from '@/lib/content';
+import { INDIAN_STATES } from '@/lib/prebook';
 import { cn } from '@/lib/utils';
-
-const INDIAN_STATES = [
-  'Maharashtra', 'Gujarat', 'Rajasthan', 'Karnataka', 'Delhi',
-  'Uttar Pradesh', 'Madhya Pradesh', 'Punjab', 'Haryana', 'Other',
-];
 
 function AuthForm() {
   const { login, register, user } = useAuth();

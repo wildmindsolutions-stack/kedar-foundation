@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/products';
 import {
   INDIAN_STATES,
   checkPincode,
+  prebookProductKey,
   retryPrebookProducts,
   submitPrebooking,
   type PrebookCustomer,
@@ -17,6 +18,27 @@ import {
   type PrebookReceipt as Receipt,
 } from '@/lib/prebook';
 import { cn } from '@/lib/utils';
+
+function remapQtyByProductKey(
+  qty: Record<string, number>,
+  from: PrebookProduct[],
+  to: PrebookProduct[],
+): Record<string, number> {
+  const byKey = new Map(from.map((p) => [prebookProductKey(p), qty[p.id] ?? 0]));
+  const next: Record<string, number> = {};
+  for (const p of to) {
+    const n = byKey.get(prebookProductKey(p)) ?? 0;
+    if (n > 0) next[p.id] = n;
+  }
+  return next;
+}
+
+function gstLabel(rate?: number) {
+  if (typeof rate === 'number' && Number.isFinite(rate)) {
+    return `${rate}% GST included`;
+  }
+  return 'GST included';
+}
 
 const INPUT =
   'w-full rounded-lg border border-kedar-navy/15 bg-kedar-cream px-4 py-2.5 text-sm outline-none transition focus:border-kedar-gold focus:ring-2 focus:ring-kedar-gold/20';
@@ -142,12 +164,15 @@ export function PrebookForm({
     retryPrebookProducts(controller.signal).then((fresh) => {
       if (controller.signal.aborted) return;
       if (fresh) {
+        setQty((prev) => remapQtyByProductKey(prev, products, fresh));
         setProducts(fresh);
         setLive(true);
       }
       setConnecting(false);
     });
     return () => controller.abort();
+    // products is only used for remapping the offline draft onto live IDs once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLive]);
 
   // Bring back what the customer picked before being sent to log in
@@ -156,11 +181,22 @@ export function PrebookForm({
       const saved = sessionStorage.getItem(DRAFT_KEY);
       if (!saved) return;
       const draft = JSON.parse(saved);
-      setQty(draft.qty ?? {});
       setCustomer((c) => ({ ...c, ...draft.customer }));
+      if (draft.qtyByKey && typeof draft.qtyByKey === 'object') {
+        const next: Record<string, number> = {};
+        for (const p of products) {
+          const n = Number(draft.qtyByKey[prebookProductKey(p)] ?? 0);
+          if (n > 0) next[p.id] = n;
+        }
+        setQty(next);
+      } else if (draft.qty) {
+        setQty(remapQtyByProductKey(draft.qty, products, products));
+      }
     } catch {
       // an unreadable draft just means starting fresh
     }
+    // Restore once against the catalogue currently on screen (fallback or live).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -213,9 +249,22 @@ export function PrebookForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitError('');
+    if (!live) {
+      setSubmitError('Online pre-booking is still connecting. Please wait a moment and try again.');
+      return;
+    }
     if (!token) {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ qty, customer }));
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          qtyByKey: Object.fromEntries(
+            selected.map(({ product, qty: q }) => [prebookProductKey(product), q]),
+          ),
+          customer,
+        }),
+      );
       router.push('/login?from=prebook');
       return;
     }
@@ -276,7 +325,7 @@ export function PrebookForm({
               </h2>
             </div>
             <p className="text-sm font-medium text-emerald-800">
-              Prices are per pack · 5% GST included directly
+              Prices are per pack · GST included in the shelf price
             </p>
           </div>
 
@@ -321,23 +370,30 @@ export function PrebookForm({
             {filteredProducts.map((p) => {
               const q = qty[p.id] ?? 0;
               const displayName = p.name.replace(/\s*\([^)]*\)\s*$/, '');
+              const outOfStock = live && p.inStock === false;
               return (
                 <article
                   key={p.id}
                   className={cn(
                     'flex flex-col overflow-hidden rounded-2xl border bg-white shadow-card transition-all duration-300',
                     q > 0 ? 'border-kedar-gold ring-2 ring-kedar-gold/30' : 'border-kedar-navy/10 hover:shadow-lifted',
+                    outOfStock && 'opacity-80',
                   )}
                 >
                   <div className="relative aspect-[4/5] bg-white">
                     <ProductImage
-                      product={{ slug: p.id, name: displayName || p.name, imageUrl: p.imageUrl, category: p.category }}
+                      product={{ name: displayName || p.name, imageUrl: p.imageUrl, category: p.category }}
                       sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
                       contain
                     />
                     {p.packSize && (
                       <span className="absolute left-3 top-3 z-10 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-kedar-navy shadow">
                         {p.packSize}
+                      </span>
+                    )}
+                    {outOfStock && (
+                      <span className="absolute right-3 top-3 z-10 rounded-full bg-red-500/90 px-3 py-1 text-xs font-semibold text-white shadow">
+                        Out of stock
                       </span>
                     )}
                   </div>
@@ -358,9 +414,14 @@ export function PrebookForm({
                             <span className="text-sm text-kedar-navy/55">{p.packSize || p.unitName} · price shown when connected</span>
                           )}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-medium text-emerald-700">5% tax included directly</p>
+                        <p className="mt-0.5 text-[11px] font-medium text-emerald-700">{gstLabel(p.gstRate)}</p>
                       </div>
-                      <QtyStepper qty={q} name={p.name} disabled={!live} onChange={(v) => updateQty(p.id, v)} />
+                      <QtyStepper
+                        qty={q}
+                        name={p.name}
+                        disabled={!live || outOfStock}
+                        onChange={(v) => updateQty(p.id, v)}
+                      />
                     </div>
                   </div>
                 </article>
@@ -526,7 +587,7 @@ export function PrebookForm({
           <div className="mt-4 flex items-baseline justify-between border-t border-kedar-navy/10 pt-4">
             <div>
               <span className="text-sm font-medium text-kedar-navy/70">Total amount</span>
-              <span className="block text-[11px] text-emerald-700">5% tax included directly</span>
+              <span className="block text-[11px] text-emerald-700">GST included in prices</span>
             </div>
             <span className="font-serif text-2xl font-bold text-kedar-navy">{formatPrice(total)}</span>
           </div>
@@ -566,7 +627,7 @@ export function PrebookForm({
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-kedar-navy/10 bg-white/95 px-4 py-3 shadow-lifted backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-4">
             <div>
-              <p className="text-xs text-kedar-navy/60">{totalUnits} pack{totalUnits === 1 ? '' : 's'} · 5% tax incl.</p>
+              <p className="text-xs text-kedar-navy/60">{totalUnits} pack{totalUnits === 1 ? '' : 's'} · GST incl.</p>
               <p className="font-serif text-lg font-bold text-kedar-navy">{formatPrice(total)}</p>
             </div>
             <button

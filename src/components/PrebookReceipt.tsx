@@ -100,7 +100,7 @@ export function PrebookReceipt({ receipt, onNew }: { receipt: Receipt; onNew: ()
               <tfoot>
                 <tr className="border-t-2 border-kedar-navy/15">
                   <td colSpan={3} className="pt-3 text-right font-semibold text-kedar-navy">
-                    Amount payable at delivery (5% tax included)
+                    Amount payable at delivery (GST included)
                   </td>
                   <td className="pt-3 text-right font-serif text-xl font-bold text-kedar-navy">{inr(receipt.total)}</td>
                 </tr>
@@ -117,7 +117,7 @@ export function PrebookReceipt({ receipt, onNew }: { receipt: Receipt; onNew: ()
 
           <div className="border-t border-dashed border-kedar-navy/20 pt-4 text-xs leading-relaxed text-kedar-navy/60">
             <p>
-              This is a pre-booking confirmation receipt. Prices directly include 5% GST. An official tax invoice /
+              This is a pre-booking confirmation receipt. Shelf prices include GST. An official tax invoice /
               receipt can be generated upon delivery or requested from our dashboard team.
             </p>
             <p className="mt-2">

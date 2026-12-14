@@ -10,6 +10,14 @@ export interface PrebookProduct {
   unit: string;
   unitName: string;
   imageUrl: string | null;
+  gstRate?: number;
+  stock?: number;
+  inStock?: boolean;
+}
+
+/** Stable key so offline drafts can be remapped onto live ERP product IDs. */
+export function prebookProductKey(p: Pick<PrebookProduct, 'name' | 'packSize'>) {
+  return `${p.name}|${p.packSize ?? ''}`.trim().toLowerCase();
 }
 
 export interface PrebookCustomer {
@@ -272,7 +280,8 @@ export async function retryPrebookProducts(signal: AbortSignal): Promise<Prebook
   for (let attempt = 0; attempt < 4 && !signal.aborted; attempt += 1) {
     try {
       const products = await apiFetch<PrebookProduct[]>('/prebook/products', {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+        signal,
+        timeoutMs: 45000,
         cache: 'no-store',
       });
       if (products.length) return products;

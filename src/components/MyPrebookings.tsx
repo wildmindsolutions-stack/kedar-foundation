@@ -18,10 +18,19 @@ export function MyPrebookings() {
   const { token } = useAuth();
   const [bookings, setBookings] = useState<PrebookTracking[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(() => {
     if (!token) return;
-    fetchMyPrebookings(token).then(setBookings).catch(() => setBookings([]));
+    setLoading(true);
+    setError('');
+    fetchMyPrebookings(token)
+      .then(setBookings)
+      .catch((err) => {
+        setBookings([]);
+        setError(err instanceof Error ? err.message : 'Could not load your pre-bookings.');
+      })
+      .finally(() => setLoading(false));
   }, [token]);
 
   useEffect(load, [load]);
@@ -37,11 +46,13 @@ export function MyPrebookings() {
     }
   };
 
-  if (bookings.length === 0) return null;
+  if (!token) return null;
+  if (!loading && !error && bookings.length === 0) return null;
 
   return (
     <div className="mb-10">
       <h2 className="font-serif text-2xl font-bold text-kedar-navy">My Pre-bookings</h2>
+      {loading && <p className="mt-2 text-sm text-kedar-navy/60">Loading your bookings…</p>}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       <ul className="mt-4 space-y-3">
         {bookings.map((b) => (
