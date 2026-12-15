@@ -82,8 +82,9 @@ export function Footer() {
 
       <FooterMountain />
 
-      <div className="relative z-10 border-t border-white/10 py-6 text-center text-xs text-white/50">
-        © {new Date().getFullYear()} Kedar Foundation. All rights reserved.
+      <div className="relative z-10 space-y-1 border-t border-white/10 py-6 text-center text-xs text-white/50">
+        <p>{SITE.registration}</p>
+        <p>© {new Date().getFullYear()} Kedar Foundation. All rights reserved.</p>
       </div>
     </footer>
   );

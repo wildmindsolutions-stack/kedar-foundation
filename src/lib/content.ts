@@ -6,6 +6,7 @@ export const SITE = {
   location: 'Ahmedabad, India',
   email: 'info@kedarfoundation.org',
   phone: '+91 63519 25121',
+  registration: 'Trust Act RG. NO: F 3490 – GUJ/3532 GANDHINAGAR',
 };
 
 export const KEDAR_ACRONYM = {
