@@ -3,6 +3,7 @@ export const SITE = {
   tagline: 'Trusted Quality in Every Grain',
   taglineGujarati: 'आइये देश के लिए कुछ करें।',
   taglineHindi: '२ कदम देश के लिए।',
+  motto: 'सेवा है यज्ञकुंड समिधा सम हम जलें',
   location: 'Ahmedabad, India',
   email: 'info@kedarfoundation.org',
   phone: '+91 63519 25121',
@@ -339,9 +340,47 @@ export const FOUNDERS_SHARED_VISION =
 
 export const TRUSTEES: TrusteeProfile[] = [
   {
+    id: 'bharat-patel',
+    name: 'Shri Bharat Patel',
+    designation: 'President',
+    initials: 'BP',
+    image: '/images/leadership/bharat-patel.jpg',
+    professionalBackground: ['Organic Farming Expert with over 30 years of experience'],
+    areasOfExpertise: [
+      'Organic Farming',
+      'Medicinal Plants',
+      'Aromatic Crops',
+      'Value Addition',
+      'Millet Promotion',
+      'Agro Tourism',
+      'Sustainable Agriculture',
+    ],
+    socialContributions: [
+      'Supports bird conservation, farmer empowerment, and medicinal crop cultivation',
+      'Collaborates with organizations such as RSS and Patanjali',
+    ],
+    vision:
+      'To ensure sustainable development benefits every section of society through innovation and natural farming.',
+    coreValues: ['Nation First', 'Innovation', 'Courage', 'Environmental Conservation', 'Service'],
+  },
+  {
+    id: 'ratibhai-patel',
+    name: 'Shri Ratibhai Patel',
+    designation: 'Vice President',
+    initials: 'RP',
+    image: '/images/leadership/ratibhai-patel.jpg',
+    professionalBackground: [
+      'Associated with Dev Day Chem Industries, Naroda (Family-managed business)',
+    ],
+    socialContributions: [
+      'Known for compassion, devotion, discipline, and humanitarian values',
+    ],
+    coreValues: ['Compassion', 'Devotion', 'Simplicity', 'Integrity', 'Self-Discipline'],
+  },
+  {
     id: 'purushottam-putabia',
     name: 'Shri Purushottam Putabia',
-    designation: 'Founder & Trustee',
+    designation: 'Secretary',
     initials: 'PP',
     image: '/images/leadership/purushottam-putabia.jpg',
     professionalBackground: [
@@ -391,43 +430,46 @@ export const TRUSTEES: TrusteeProfile[] = [
     ],
     coreValues: ['Commitment', 'Discipline', 'Humility', 'Positivity', 'Service Excellence'],
   },
+];
+
+export interface PatronProfile {
+  id: string;
+  name: string;
+  designation: string;
+  affiliation?: string;
+  image: string;
+  bio: string;
+}
+
+export const PATRONS: PatronProfile[] = [
   {
-    id: 'ratibhai-patel',
-    name: 'Shri Ratibhai Patel',
-    designation: 'Founder & Trustee',
-    initials: 'RP',
-    image: '/images/leadership/ratibhai-patel.jpg',
-    professionalBackground: [
-      'Associated with Dev Day Chem Industries, Naroda (Family-managed business)',
-    ],
-    socialContributions: [
-      'Known for compassion, devotion, discipline, and humanitarian values',
-    ],
-    coreValues: ['Compassion', 'Devotion', 'Simplicity', 'Integrity', 'Self-Discipline'],
+    id: 'patron-piyush-patel',
+    name: 'Piyush Patel',
+    designation: 'Distinguished Donor & Chairman (FISANA)',
+    affiliation: 'Federation of Indo-American Seniors Association of North America (FISANA)',
+    image: '/images/leadership/piyush-patel.jpg',
+    bio: 'Mr. Piyush Patel is a New Jersey-based entrepreneur, investor, and philanthropist with diverse interests across technology, hospitality, and real estate, committed to business growth and community development.',
   },
   {
-    id: 'bharat-patel',
-    name: 'Shri Bharat Patel',
-    designation: 'Founder & Trustee',
-    initials: 'BP',
-    image: '/images/leadership/bharat-patel.jpg',
-    professionalBackground: ['Organic Farming Expert with over 30 years of experience'],
-    areasOfExpertise: [
-      'Organic Farming',
-      'Medicinal Plants',
-      'Aromatic Crops',
-      'Value Addition',
-      'Millet Promotion',
-      'Agro Tourism',
-      'Sustainable Agriculture',
-    ],
-    socialContributions: [
-      'Supports bird conservation, farmer empowerment, and medicinal crop cultivation',
-      'Collaborates with organizations such as RSS and Patanjali',
-    ],
-    vision:
-      'To ensure sustainable development benefits every section of society through innovation and natural farming.',
-    coreValues: ['Nation First', 'Innovation', 'Courage', 'Environmental Conservation', 'Service'],
+    id: 'patron-navanit-bhai',
+    name: 'Navanit Bhai',
+    designation: 'Distinguished Donor',
+    image: '/images/leadership/navanit-bhai.jpg',
+    bio: 'Shri Navanitbhai is an educationist and community leader dedicated to advancing education, community development, and social service through his leadership and contributions to educational institutions.',
+  },
+  {
+    id: 'patron-pratik-sanghvi',
+    name: 'Pratik Sanghvi',
+    designation: 'Distinguished Donor',
+    image: '/images/leadership/pratik-sanghvi.jpg',
+    bio: 'Mr. Pratik Sanghvi is a real estate investor and landowner with extensive experience in the property sector, supporting sustainable growth and community development.',
+  },
+  {
+    id: 'patron-bharat-patel',
+    name: 'Bharat Patel',
+    designation: 'Philanthropic Partner',
+    image: '/images/leadership/bharat-patel-patron.jpg',
+    bio: 'Shri Bharat Patel is an organic farming expert and social entrepreneur with 30+ years of experience, dedicated to sustainable agriculture, farmer empowerment, and rural development.',
   },
 ];
 

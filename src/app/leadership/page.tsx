@@ -5,7 +5,8 @@ import { LotusDivider } from '@/components/BrandMotifs';
 import { SectionHeading } from '@/components/SectionHeading';
 import { Reveal } from '@/components/Reveal';
 import { TrusteeProfileCard, TrusteeQuickNav } from '@/components/TrusteeProfileCard';
-import { FOUNDERS_SHARED_VISION, TRUSTEES } from '@/lib/content';
+import { PatronCard } from '@/components/PatronCard';
+import { FOUNDERS_SHARED_VISION, PATRONS, TRUSTEES } from '@/lib/content';
 
 export const metadata = {
   title: 'Our Leadership & Board of Trustees',
@@ -75,6 +76,14 @@ export default function LeadershipPage() {
               Jump to profile
             </p>
             <TrusteeQuickNav trustees={TRUSTEES} />
+            <p className="mt-5 text-center">
+              <a
+                href="#leadership-patrons"
+                className="text-sm font-semibold text-kedar-gold-dark underline-offset-4 hover:underline"
+              >
+                Meet our Patrons & Supporters
+              </a>
+            </p>
           </div>
         </div>
       </section>
@@ -92,6 +101,21 @@ export default function LeadershipPage() {
             {TRUSTEES.map((trustee, index) => (
               <Reveal key={trustee.id}>
                 <TrusteeProfileCard trustee={trustee} index={index} />
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Patrons & supporters */}
+      <section id="leadership-patrons" className="section-padding scroll-mt-16 bg-grain">
+        <div className="section-container">
+          <SectionHeading title="Patrons & Supporters" />
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {PATRONS.map((patron) => (
+              <Reveal key={patron.id}>
+                <PatronCard patron={patron} />
               </Reveal>
             ))}
           </div>

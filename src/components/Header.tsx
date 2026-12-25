@@ -31,23 +31,28 @@ export function Header() {
 
         <div className="section-container flex h-16 items-center justify-between sm:h-20">
           {/* Brand */}
-          <Link href="/" className="group flex items-center gap-3" onClick={() => setOpen(false)}>
-            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-kedar-gold/50 transition-all duration-300 group-hover:ring-kedar-gold sm:h-12 sm:w-12">
-              <Image
-                src="/images/logo.png"
-                alt={SITE.name}
-                width={96}
-                height={96}
-                className="h-full w-full object-contain"
-                priority
-              />
+          <Link href="/" className="group flex shrink-0 flex-col items-start gap-1" onClick={() => setOpen(false)}>
+            <span className="flex items-center gap-2.5">
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-kedar-gold/50 transition-all duration-300 group-hover:ring-kedar-gold sm:h-11 sm:w-11">
+                <Image
+                  src="/images/logo.png"
+                  alt={SITE.name}
+                  width={96}
+                  height={96}
+                  className="h-full w-full object-contain"
+                  priority
+                />
+              </span>
+              <span className="hidden leading-none sm:block">
+                <span className="block font-sans text-xl font-extrabold tracking-tight text-kedar-gold">Kedar</span>
+                <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.34em] text-white/70">
+                  Foundation
+                </span>
+              </span>
             </span>
-            <div className="hidden leading-none sm:block">
-              <p className="font-sans text-xl font-extrabold tracking-tight text-kedar-gold">Kedar</p>
-              <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.34em] text-white/70">
-                Foundation
-              </p>
-            </div>
+            <span lang="hi" className="whitespace-nowrap text-[11px] font-semibold leading-4 text-kedar-gold-light sm:text-xs sm:leading-4">
+              {SITE.motto}
+            </span>
           </Link>
 
           {/* Desktop nav */}

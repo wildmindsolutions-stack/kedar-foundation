@@ -33,6 +33,9 @@ export function Footer() {
               <p className="text-xs text-white/60">Empowering communities, enriching lives</p>
             </div>
           </div>
+          <p lang="hi" className="text-base font-semibold text-kedar-gold-light">
+            {SITE.motto}
+          </p>
           <p className="text-sm leading-relaxed text-white/70">
             Inspired by the sacred mountains of Kedar, dedicated to pure quality, social welfare, and sustainable development across India.
           </p>
