@@ -26,7 +26,14 @@ function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromCart = searchParams.get('from') === 'cart';
-  const afterLogin = searchParams.get('from') === 'prebook' ? '/prebook' : fromCart ? '/?cart=open' : '/';
+  // Where the visitor was when asked to log in; only a page of this site is accepted
+  const nextParam = searchParams.get('next') ?? '';
+  const next = /^\/(?![\/\\])/.test(nextParam) && !nextParam.startsWith('/login') ? nextParam : null;
+  const afterLogin = next
+    ? `${next}${next.includes('?') ? '&' : '?'}cart=open`
+    : searchParams.get('from') === 'prebook' ? '/prebook' : fromCart ? '/?cart=open' : '/';
+  /** Name of the product the visitor tried to add before being asked to log in */
+  const [pendingItem, setPendingItem] = useState('');
 
   const [mode, setMode] = useState<Mode>(searchParams.get('mode') === 'signup' ? 'signup' : 'login');
   const [step, setStep] = useState<Step>('details');
@@ -44,6 +51,16 @@ function AuthForm() {
   const [welcome, setWelcome] = useState<{ name: string; isNew: boolean } | null>(null);
   /** True once this form starts a sign-in, so the welcome message is shown before leaving */
   const signingIn = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('kedar-foundation-pending-add');
+      const name = raw ? (JSON.parse(raw) as { product?: { name?: string } }).product?.name : '';
+      if (name) setPendingItem(name);
+    } catch {
+      // nothing waiting
+    }
+  }, []);
 
   // Someone already logged in has nothing to do here
   useEffect(() => {
@@ -177,7 +194,9 @@ function AuthForm() {
           ? 'This number is not registered yet. Tell us your name to create your account.'
           : mode === 'signup'
             ? 'Just your name and mobile number. No password — we verify your number with an OTP.'
-            : fromCart
+            : pendingItem
+              ? 'Enter your mobile number to continue. No password needed.'
+              : fromCart
               ? 'Enter your mobile number to place your order. No password needed.'
               : 'Enter your mobile number and we will text you a one-time code. No password needed.';
 
@@ -233,6 +252,13 @@ function AuthForm() {
             <h1 className="font-serif text-2xl font-bold text-kedar-navy">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-kedar-navy/65">{subtitle}</p>}
           </div>
+
+          {pendingItem && step !== 'done' && (
+            <p className="mb-5 rounded-lg bg-kedar-gold/15 px-3 py-2 text-center text-sm text-kedar-navy/80">
+              Log in or sign up to add <strong className="font-semibold text-kedar-navy">{pendingItem}</strong> to
+              your cart.
+            </p>
+          )}
 
           {step === 'details' && (
             <div className="mb-6 flex rounded-full border border-kedar-navy/10 bg-kedar-cream/50 p-1" role="tablist">
@@ -381,6 +407,11 @@ function AuthForm() {
               {mode === 'signup' && !welcome.isNew && (
                 <p className="mt-3 rounded-lg bg-kedar-cream/80 px-3 py-2 text-xs text-kedar-navy/70">
                   This number already had an account, so we logged you in to it.
+                </p>
+              )}
+              {pendingItem && (
+                <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                  {pendingItem} has been added to your cart.
                 </p>
               )}
               <p className="mt-4 text-xs text-kedar-navy/50">Taking you to {fromCart ? 'your cart' : afterLogin === '/prebook' ? 'your pre-booking' : 'the store'}…</p>

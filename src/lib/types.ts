@@ -1,3 +1,5 @@
+import type { PrebookProduct } from './prebook';
+
 export interface StoreProduct {
   id: string;
   slug: string;
@@ -15,6 +17,12 @@ export interface StoreProduct {
 
 export interface CartItem {
   product: StoreProduct;
+  quantity: number;
+}
+
+/** A pre-order line in the cart: booked now, paid in cash on delivery */
+export interface PrebookCartItem {
+  product: PrebookProduct;
   quantity: number;
 }
 

@@ -7,6 +7,15 @@ import { apiFetch } from '@/lib/api';
 import type { FoundationCustomer, OtpRequestResponse, OtpVerifyResponse } from '@/lib/types';
 
 const TOKEN_KEY = 'kedar-foundation-token';
+
+/** True when this browser holds a login, even while it is still being checked on page load */
+export function hasSavedLogin() {
+  try {
+    return Boolean(localStorage.getItem(TOKEN_KEY));
+  } catch {
+    return false;
+  }
+}
 const USER_KEY = 'kedar-foundation-user';
 
 export interface VerifyOtpData {
@@ -35,6 +44,7 @@ interface AuthContextValue {
     items: { productId: string; qty: number; rate: number }[],
     /** One of the customer's saved delivery addresses */
     addressId: string,
+    notes?: string,
   ) => Promise<{ id: string; awaitingStock?: boolean }>;
 }
 
@@ -110,12 +120,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const placeOrder = useCallback(async (
     items: { productId: string; qty: number; rate: number }[],
     addressId: string,
+    notes?: string,
   ) => {
     if (!token) throw new Error('Please log in to place an order');
     const order = await apiFetch<{ id: string; awaitingStock?: boolean }>('/store/orders', {
       method: 'POST',
       token,
-      body: JSON.stringify({ items, addressId }),
+      body: JSON.stringify({ items, addressId, ...(notes ? { notes } : {}) }),
       timeoutMs: 30000,
     });
     return order;
