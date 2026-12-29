@@ -25,7 +25,7 @@ export function PrebookReceipt({ receipt, onNew }: { receipt: Receipt; onNew: ()
         <CheckCircle2 className="mx-auto mb-3 h-14 w-14 text-emerald-600" />
         <h2 className="font-serif text-3xl font-semibold text-kedar-navy">Pre-booking confirmed!</h2>
         <p className="mt-2 text-kedar-navy/70">
-          Thank you, {receipt.name.split(' ')[0]}. Our team will call you on {receipt.phone} to arrange delivery.
+          Thank you, {receipt.name.split(' ')[0]}. Our team will call you on {receipt.contactPhone || receipt.phone} to arrange delivery.
           Please keep this receipt for reference.
         </p>
       </div>
@@ -60,7 +60,7 @@ export function PrebookReceipt({ receipt, onNew }: { receipt: Receipt; onNew: ()
               <p className="text-kedar-navy/75">
                 {receipt.city}, {receipt.state} – {receipt.pincode}
               </p>
-              <p className="text-kedar-navy/75">+91 {receipt.phone}</p>
+              <p className="text-kedar-navy/75">+91 {receipt.contactPhone || receipt.phone}</p>
               {receipt.email && <p className="text-kedar-navy/75">{receipt.email}</p>}
             </div>
             <div className="sm:text-right">

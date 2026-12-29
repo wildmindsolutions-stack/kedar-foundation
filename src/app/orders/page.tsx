@@ -53,6 +53,12 @@ interface Order {
   id: string;
   status: string;
   orderDate: string;
+  deliveryName?: string | null;
+  deliveryPhone?: string | null;
+  deliveryAddress?: string | null;
+  deliveryCity?: string | null;
+  deliveryState?: string | null;
+  deliveryPincode?: string | null;
   items: OrderItem[];
   invoice: Invoice | null;
 }
@@ -198,6 +204,13 @@ export default function OrdersPage() {
                       {delivery && <span className={cnBadge(delivery.color)}>{delivery.label}</span>}
                     </div>
                   </div>
+                  {order.deliveryAddress && (
+                    <p className="mt-2 text-xs text-kedar-navy/60">
+                      Deliver to: {[order.deliveryName, order.deliveryAddress, order.deliveryCity, order.deliveryState].filter(Boolean).join(', ')}
+                      {order.deliveryPincode ? ` - ${order.deliveryPincode}` : ''}
+                      {order.deliveryPhone ? ` · +91 ${order.deliveryPhone}` : ''}
+                    </p>
+                  )}
 
                   {inv && (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

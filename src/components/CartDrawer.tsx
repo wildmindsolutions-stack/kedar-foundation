@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle, Loader2, LogIn, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle, Loader2, LogIn, MapPin, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { DeliveryAddressStep } from '@/components/DeliveryAddressStep';
 import { formatPrice } from '@/lib/products';
 import { cn } from '@/lib/utils';
 
+
 export function CartDrawer() {
-  const { user, placeOrder } = useAuth();
+  const { user, token, placeOrder } = useAuth();
   const {
     items, itemCount, total, isOpen, closeCart,
     updateQuantity, removeItem, clearCart, getStockShortfall, hasStockShortfall,
@@ -19,11 +21,22 @@ export function CartDrawer() {
   const [orderAwaitingStock, setOrderAwaitingStock] = useState(false);
   const [error, setError] = useState('');
   const [itemMessage, setItemMessage] = useState('');
+  /** The cart first, then where to deliver it */
+  const [step, setStep] = useState<'cart' | 'address'>('cart');
+  /** The saved address this order goes to */
+  const [addressId, setAddressId] = useState<string | null>(null);
+  /** True while an address is being added or edited: it must be saved before ordering */
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
 
   if (!isOpen) return null;
 
   async function handlePlaceOrder() {
     setError('');
+    if (!addressId) {
+      setError('Please save a delivery address first.');
+      return;
+    }
+
     setPlacing(true);
     try {
       const result = await placeOrder(
@@ -32,9 +45,11 @@ export function CartDrawer() {
           qty: quantity,
           rate: product.price,
         })),
+        addressId,
       );
       setOrderAwaitingStock(Boolean(result?.awaitingStock));
       setOrderDone(true);
+      setStep('cart');
       clearCart();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place order.');
@@ -48,6 +63,7 @@ export function CartDrawer() {
     setOrderAwaitingStock(false);
     setError('');
     setItemMessage('');
+    setStep('cart');
     closeCart();
   }
 
@@ -72,7 +88,7 @@ export function CartDrawer() {
           <div className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5 text-kedar-gold" />
             <h2 className="font-serif text-lg font-semibold text-kedar-navy">
-              Your Cart ({itemCount})
+              {step === 'address' && user && !orderDone ? 'Delivery address' : `Your Cart (${itemCount})`}
             </h2>
           </div>
           <button type="button" onClick={handleClose} className="rounded-lg p-2 text-kedar-navy/60 hover:bg-kedar-cream" aria-label="Close">
@@ -102,6 +118,14 @@ export function CartDrawer() {
                 View Products
               </Link>
             </div>
+          ) : step === 'address' && user && token ? (
+            <DeliveryAddressStep
+              token={token}
+              user={user}
+              selectedId={addressId}
+              onSelect={setAddressId}
+              onEditingChange={setAddressFormOpen}
+            />
           ) : (
             <ul className="space-y-4">
               {items.map(({ product, quantity }) => {
@@ -171,17 +195,7 @@ export function CartDrawer() {
 
             {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-            {user ? (
-              <button
-                type="button"
-                onClick={handlePlaceOrder}
-                disabled={placing}
-                className="btn-primary flex w-full items-center justify-center gap-2"
-              >
-                {placing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
-                {placing ? 'Placing Order…' : 'Place Order'}
-              </button>
-            ) : (
+            {!user ? (
               <Link
                 href="/login?from=cart"
                 className={cn('btn-primary flex w-full items-center justify-center gap-2')}
@@ -190,6 +204,30 @@ export function CartDrawer() {
                 <LogIn className="h-4 w-4" />
                 Login to Place Order
               </Link>
+            ) : step === 'cart' ? (
+              <button
+                type="button"
+                onClick={() => { setError(''); setStep('address'); }}
+                className="btn-primary flex w-full items-center justify-center gap-2"
+              >
+                <MapPin className="h-4 w-4" />
+                Continue to Delivery Address
+              </button>
+            ) : addressFormOpen || !addressId ? (
+              // The address form has its own Save button; ordering waits until an address is saved
+              <p className="rounded-xl bg-kedar-cream px-3 py-3 text-center text-sm text-kedar-navy/70">
+                Save your delivery address above to place the order.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePlaceOrder}
+                disabled={placing}
+                className="btn-primary flex w-full items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {placing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingCart className="h-4 w-4" />}
+                {placing ? 'Placing Order…' : 'Place Order'}
+              </button>
             )}
 
             {!user && (
@@ -197,13 +235,25 @@ export function CartDrawer() {
                 New customer?{' '}
                 <Link href="/login?from=cart&mode=signup" className="font-medium text-kedar-gold-dark hover:underline" onClick={closeCart}>
                   Create an account
-                </Link>
+                </Link>{' '}
+                — only your name and mobile number.
               </p>
             )}
 
-            <button type="button" onClick={clearCart} className="mt-2 w-full py-2 text-xs text-kedar-navy/50 hover:text-kedar-navy">
-              Clear cart
-            </button>
+            {user && step === 'address' ? (
+              <button
+                type="button"
+                onClick={() => { setAddressFormOpen(false); setStep('cart'); }}
+                className="mt-2 flex w-full items-center justify-center gap-1 py-2 text-xs text-kedar-navy/60 hover:text-kedar-navy"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Back to cart
+              </button>
+            ) : (
+              <button type="button" onClick={clearCart} className="mt-2 w-full py-2 text-xs text-kedar-navy/50 hover:text-kedar-navy">
+                Clear cart
+              </button>
+            )}
           </div>
         )}
       </aside>

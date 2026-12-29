@@ -4,28 +4,38 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useState,
 } from 'react';
 import { apiFetch } from '@/lib/api';
-import type { AuthResponse, FoundationCustomer } from '@/lib/types';
+import type { FoundationCustomer, OtpRequestResponse, OtpVerifyResponse } from '@/lib/types';
 
 const TOKEN_KEY = 'kedar-foundation-token';
 const USER_KEY = 'kedar-foundation-user';
 
-export interface RegisterData {
-  name: string;
-  email: string;
-  password: string;
+export interface VerifyOtpData {
   phone: string;
+  otp: string;
+  /** Sent only for a new mobile number */
+  name?: string;
   city?: string;
-  state?: string;
 }
 
 interface AuthContextValue {
   user: FoundationCustomer | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (data: RegisterData) => Promise<{ profileFromErp?: boolean }>;
+  /** Step 1: text a one-time code to the mobile number. */
+  requestOtp: (phone: string) => Promise<OtpRequestResponse>;
+  /** Step 2: sign in with the code. `needsProfile` means a new number: ask for name and city, then call again. */
+  verifyOtp: (data: VerifyOtpData) => Promise<{
+    needsProfile: boolean;
+    /** The signed-in customer, absent while a new number still has to give its name */
+    user: FoundationCustomer | null;
+    isNewCustomer: boolean;
+  }>;
   logout: () => void;
-  placeOrder: (items: { productId: string; qty: number; rate: number }[]) => Promise<{ id: string; awaitingStock?: boolean }>;
+  placeOrder: (
+    items: { productId: string; qty: number; rate: number }[],
+    /** One of the customer's saved delivery addresses */
+    addressId: string,
+  ) => Promise<{ id: string; awaitingStock?: boolean }>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -35,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const persistAuth = useCallback((data: AuthResponse) => {
+  const persistAuth = useCallback((data: { accessToken: string; user: FoundationCustomer }) => {
     localStorage.setItem(TOKEN_KEY, data.accessToken);
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     setToken(data.accessToken);
@@ -69,21 +79,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     restore();
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const data = await apiFetch<AuthResponse>('/store/auth/login', {
+  const requestOtp = useCallback((phone: string) => (
+    apiFetch<OtpRequestResponse>('/store/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    persistAuth(data);
-  }, [persistAuth]);
+      body: JSON.stringify({ phone }),
+      timeoutMs: 30000,
+    })
+  ), []);
 
-  const register = useCallback(async (data: RegisterData) => {
-    const res = await apiFetch<AuthResponse>('/store/auth/register', {
+  const verifyOtp = useCallback(async (data: VerifyOtpData) => {
+    const res = await apiFetch<OtpVerifyResponse>('/store/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify(data),
+      timeoutMs: 30000,
     });
-    persistAuth(res);
-    return { profileFromErp: res.profileFromErp };
+    if (res.needsProfile || !res.accessToken || !res.user) {
+      return { needsProfile: true, user: null, isNewCustomer: true };
+    }
+    persistAuth({ accessToken: res.accessToken, user: res.user });
+    return { needsProfile: false, user: res.user, isNewCustomer: Boolean(res.isNewCustomer) };
   }, [persistAuth]);
 
   const logout = useCallback(() => {
@@ -95,21 +109,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const placeOrder = useCallback(async (
     items: { productId: string; qty: number; rate: number }[],
+    addressId: string,
   ) => {
     if (!token) throw new Error('Please log in to place an order');
     const order = await apiFetch<{ id: string; awaitingStock?: boolean }>('/store/orders', {
       method: 'POST',
       token,
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, addressId }),
+      timeoutMs: 30000,
     });
     return order;
   }, [token]);
 
   const value = useMemo(
     () => ({
-      user, token, isLoading, login, register, logout, placeOrder,
+      user, token, isLoading, requestOtp, verifyOtp, logout, placeOrder,
     }),
-    [user, token, isLoading, login, register, logout, placeOrder],
+    [user, token, isLoading, requestOtp, verifyOtp, logout, placeOrder],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

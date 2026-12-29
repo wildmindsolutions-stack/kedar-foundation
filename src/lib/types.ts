@@ -22,18 +22,32 @@ export interface FoundationCustomer {
   id: string;
   customerId: string;
   name: string;
-  email: string;
+  /** Only present on accounts created before mobile-OTP login */
+  email?: string | null;
   phone: string | null;
   city: string | null;
   state: string;
   type: 'foundation';
 }
 
-export interface AuthResponse {
-  accessToken: string;
-  user: FoundationCustomer;
+export interface OtpRequestResponse {
+  otpSent: boolean;
+  /** True when a code sent a moment ago is still valid and no new SMS went out */
+  alreadySent?: boolean;
+  expiresAt: string;
+  resendInSec: number;
+  phoneHint: string;
+  /** Returned only by a local development API, never by the live one */
+  devCode?: string;
+}
+
+/** A mobile number we have not seen before must give a name before it is signed in. */
+export interface OtpVerifyResponse {
+  needsProfile?: boolean;
+  accessToken?: string;
+  user?: FoundationCustomer;
+  isNewCustomer?: boolean;
   linkedExistingCustomer?: boolean;
-  profileFromErp?: boolean;
 }
 
 export interface PlacedOrder {

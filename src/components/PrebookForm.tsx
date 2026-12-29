@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, Banknote, Loader2, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle, Loader2, MapPin, Minus, Plus, ShoppingBag, Truck, X } from 'lucide-react';
 import { ProductImage } from '@/components/ProductImage';
 import { PrebookReceipt } from '@/components/PrebookReceipt';
 import { useAuth } from '@/contexts/AuthContext';
+import { DeliveryAddressStep } from '@/components/DeliveryAddressStep';
+import { addressStreetLine, type SavedAddress } from '@/lib/address';
 import { formatPrice } from '@/lib/products';
 import {
-  INDIAN_STATES,
   checkPincode,
   prebookProductKey,
   retryPrebookProducts,
@@ -47,7 +49,6 @@ const LABEL = 'mb-1 block text-sm font-medium text-kedar-navy';
 const EMPTY_CUSTOMER: PrebookCustomer = {
   name: '',
   phone: '',
-  email: '',
   address: '',
   city: '',
   state: 'Gujarat',
@@ -58,21 +59,7 @@ const EMPTY_CUSTOMER: PrebookCustomer = {
 
 const DRAFT_KEY = 'kedar-prebook-draft';
 
-type Errors = Partial<Record<keyof PrebookCustomer | 'items', string>>;
-
-function validate(c: PrebookCustomer, itemCount: number): Errors {
-  const e: Errors = {};
-  const phone = c.phone.replace(/\D/g, '').slice(-10);
-  if (itemCount === 0) e.items = 'Please add at least one product.';
-  if (c.name.trim().length < 2) e.name = 'Please enter your full name.';
-  if (!/^[6-9]\d{9}$/.test(phone)) e.phone = 'Enter a valid 10-digit mobile number.';
-  if (c.email.trim() && !/^\S+@\S+\.\S+$/.test(c.email.trim())) e.email = 'Enter a valid email address.';
-  if (c.address.trim().length < 5) e.address = 'Please enter your full delivery address.';
-  if (c.city.trim().length < 2) e.city = 'Please enter your city.';
-  if (c.state.trim().length < 2) e.state = 'Please enter your state.';
-  if (!/^[1-9]\d{5}$/.test(c.pincode.trim())) e.pincode = 'Enter a valid 6-digit pincode.';
-  return e;
-}
+type Errors = Partial<Record<'items' | 'address', string>>;
 
 function QtyStepper({
   qty,
@@ -151,6 +138,23 @@ export function PrebookForm({
   const [connecting, setConnecting] = useState(!initialLive);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [customer, setCustomer] = useState<PrebookCustomer>(EMPTY_CUSTOMER);
+  /** The saved address this booking is delivered to (same address book as the cart) */
+  const [addressId, setAddressId] = useState<string | null>(null);
+  const [address, setAddress] = useState<SavedAddress | null>(null);
+  /** True while an address is being added or edited: it must be saved before booking */
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  /** The address book opens in a side panel, the same way the cart does */
+  const [addressPanelOpen, setAddressPanelOpen] = useState(false);
+  /** Changing this starts the panel's contents afresh, dropping a half-typed address */
+  const [addressPanelKey, setAddressPanelKey] = useState(0);
+
+  const closeAddressPanel = () => {
+    setAddressPanelOpen(false);
+    if (addressFormOpen) {
+      setAddressFormOpen(false);
+      setAddressPanelKey((k) => k + 1);
+    }
+  };
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState('');
@@ -200,19 +204,8 @@ export function PrebookForm({
   }, []);
 
   useEffect(() => {
-    if (!user) return;
-    setCustomer((c) => ({
-      ...c,
-      name: c.name || user.name,
-      phone: c.phone || user.phone || '',
-      email: c.email || user.email || '',
-      city: c.city || user.city || '',
-    }));
-  }, [user]);
-
-  useEffect(() => {
     setPincodeCheck(null);
-    const pincode = customer.pincode.trim();
+    const pincode = address?.pincode ?? '';
     if (!/^[1-9]\d{5}$/.test(pincode)) return;
     const controller = new AbortController();
     checkPincode(pincode, controller.signal)
@@ -221,7 +214,7 @@ export function PrebookForm({
         // the server still checks the pincode on submit
       });
     return () => controller.abort();
-  }, [customer.pincode]);
+  }, [address?.pincode]);
 
   const selected = useMemo(
     () => products.filter((p) => (qty[p.id] ?? 0) > 0).map((p) => ({ product: p, qty: qty[p.id] })),
@@ -235,11 +228,8 @@ export function PrebookForm({
     return products.filter((p) => p.category.toLowerCase() === categoryFilter.toLowerCase());
   }, [products, categoryFilter]);
 
-  const setField = (key: keyof PrebookCustomer) => (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
+  const setField = (key: 'notes' | 'website') => (e: React.ChangeEvent<HTMLInputElement>) => {
     setCustomer((c) => ({ ...c, [key]: e.target.value }));
-    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
   const updateQty = (id: string, value: number) => {
@@ -268,21 +258,37 @@ export function PrebookForm({
       router.push('/login?from=prebook');
       return;
     }
-    const found = validate(customer, selected.length);
-    if (pincodeCheck?.serviceable === false) {
-      found.pincode = 'Sorry, we do not deliver to this pincode yet.';
+    const found: Errors = {};
+    if (selected.length === 0) found.items = 'Please add at least one product.';
+    if (addressFormOpen || !address) {
+      found.address = 'Please save your delivery address first.';
+    } else if (pincodeCheck?.serviceable === false) {
+      found.address = `Sorry, we do not deliver to pincode ${address.pincode} yet. Please choose or add another address.`;
     }
     setErrors(found);
-    if (Object.keys(found).length) {
-      const first = found.items ? 'prebook-products' : `prebook-${Object.keys(found)[0]}`;
-      document.getElementById(first)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (Object.keys(found).length || !address) {
+      document
+        .getElementById(found.items ? 'prebook-products' : 'prebook-address')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Nothing saved yet: take the customer straight to the address panel
+      if (!found.items && !address) setAddressPanelOpen(true);
       return;
     }
 
     setSubmitting(true);
     try {
       const result = await submitPrebooking(
-        customer,
+        {
+          ...customer,
+          name: address.name,
+          // The booking stays on the number verified by OTP; the receiver's number is sent beside it
+          phone: user?.phone ?? '',
+          contactPhone: address.phone,
+          address: addressStreetLine(address),
+          city: address.city,
+          state: address.state,
+          pincode: address.pincode,
+        },
         selected.map((s) => ({ productId: s.product.id, qty: s.qty })),
         token,
       );
@@ -308,9 +314,6 @@ export function PrebookForm({
       />
     );
   }
-
-  const fieldError = (key: keyof PrebookCustomer) =>
-    errors[key] ? <p className="mt-1 text-xs text-red-600">{errors[key]}</p> : null;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-8 pb-24 lg:grid-cols-[1fr_380px] lg:pb-0">
@@ -443,103 +446,150 @@ export function PrebookForm({
             <input id="prebook-website" tabIndex={-1} autoComplete="off" value={customer.website} onChange={setField('website')} />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="prebook-name" className={LABEL}>
-                Full name <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <input id="prebook-name" autoComplete="name" className={INPUT} value={customer.name} onChange={setField('name')} />
-              {fieldError('name')}
-            </div>
-            <div>
-              <label htmlFor="prebook-phone" className={LABEL}>
-                Mobile number <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <input
-                id="prebook-phone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel"
-                placeholder="10-digit mobile"
-                className={INPUT}
-                value={customer.phone}
-                onChange={setField('phone')}
-              />
-              {fieldError('phone')}
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="prebook-email" className={LABEL}>
-                Email <span className="text-kedar-navy/40">(optional)</span>
-              </label>
-              <input
-                id="prebook-email"
-                type="email"
-                autoComplete="email"
-                placeholder="For invoice and updates"
-                className={INPUT}
-                value={customer.email}
-                onChange={setField('email')}
-              />
-              {fieldError('email')}
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="prebook-address" className={LABEL}>
-                Delivery address <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <textarea
-                id="prebook-address"
-                rows={2}
-                autoComplete="street-address"
-                placeholder="House / Flat no., Society / Building, Landmark"
-                className={INPUT}
-                value={customer.address}
-                onChange={setField('address')}
-              />
-              {fieldError('address')}
-            </div>
-            <div>
-              <label htmlFor="prebook-city" className={LABEL}>
-                City <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <input id="prebook-city" autoComplete="address-level2" className={INPUT} value={customer.city} onChange={setField('city')} />
-              {fieldError('city')}
-            </div>
-            <div>
-              <label htmlFor="prebook-state" className={LABEL}>
-                State <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <select id="prebook-state" autoComplete="address-level1" className={INPUT} value={customer.state} onChange={setField('state')}>
-                {INDIAN_STATES.map((state) => (
-                  <option key={state} value={state}>
-                    {state}
-                  </option>
-                ))}
-              </select>
-              {fieldError('state')}
-            </div>
-            <div>
-              <label htmlFor="prebook-pincode" className={LABEL}>
-                Pincode <span className="text-kedar-gold-dark">*</span>
-              </label>
-              <input
-                id="prebook-pincode"
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                autoComplete="postal-code"
-                placeholder="6-digit pincode"
-                className={INPUT}
-                value={customer.pincode}
-                onChange={setField('pincode')}
-              />
-              {fieldError('pincode')}
-                {!errors.pincode && pincodeCheck?.serviceable === false && (
-                  <p className="mt-1 text-xs text-red-600">Sorry, we do not deliver to this pincode yet.</p>
+          <div className="mb-5">
+            <p className={LABEL}>Mobile number</p>
+            {user?.phone ? (
+              <p id="prebook-phone" className={cn(INPUT, 'flex items-center gap-2 bg-kedar-cream/60 text-kedar-navy/80')}>
+                <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                +91 {user.phone}
+                <span className="text-xs text-emerald-700">Verified</span>
+              </p>
+            ) : (
+              <p id="prebook-phone" className="rounded-lg border border-dashed border-kedar-navy/20 px-4 py-2.5 text-sm text-kedar-navy/60">
+                We verify your mobile number with an OTP when you log in.
+              </p>
+            )}
+          </div>
+
+          <div id="prebook-address" className="mb-5">
+            {user && token ? (
+              <>
+                <p className={LABEL}>
+                  Delivery address <span className="text-kedar-gold-dark">*</span>
+                </p>
+                {address && !addressFormOpen ? (
+                  <div className="flex flex-col gap-3 rounded-xl border border-kedar-gold/60 bg-kedar-gold/10 p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 text-sm">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="flex items-center gap-1 rounded-full bg-kedar-navy/10 px-2 py-0.5 text-[11px] font-medium text-kedar-navy">
+                          <MapPin className="h-3 w-3" />
+                          {address.label}
+                        </span>
+                        <span className="font-medium text-kedar-navy">{address.name}</span>
+                        <span className="text-kedar-navy/60">+91 {address.phone}</span>
+                      </p>
+                      <p className="mt-1.5 text-kedar-navy/75">{addressStreetLine(address)}</p>
+                      <p className="text-kedar-navy/75">
+                        {address.city}, {address.state} – {address.pincode}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAddressPanelOpen(true)}
+                      className="shrink-0 self-start rounded-full border border-kedar-navy/20 bg-white px-4 py-2 text-xs font-semibold text-kedar-navy transition hover:border-kedar-gold"
+                    >
+                      Change or add address
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddressPanelOpen(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-kedar-navy/25 px-4 py-5 text-sm font-medium text-kedar-navy/80 transition hover:border-kedar-gold hover:text-kedar-navy"
+                  >
+                    <Plus className="h-4 w-4" /> Add delivery address
+                  </button>
                 )}
-                {pincodeCheck?.area && (
-                  <p className="mt-1 text-xs text-emerald-700">We deliver here · {pincodeCheck.area}</p>
+
+                {!addressFormOpen && address && pincodeCheck?.serviceable === false && (
+                  <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+                    Sorry, we do not deliver to pincode {address.pincode} yet. Please choose or add another address.
+                  </p>
                 )}
-            </div>
+                {!addressFormOpen && address && pincodeCheck?.area && (
+                  <p className="mt-2 text-sm text-emerald-700">
+                    We deliver to {address.pincode} · {pincodeCheck.area}
+                  </p>
+                )}
+
+                {/* Side panel, as in the cart. It stays mounted so the saved default address loads with the page,
+                    and is drawn at the top of the document so it sits above the site header. */}
+                {createPortal(
+                <div className={addressPanelOpen ? undefined : 'hidden'}>
+                  <button
+                    type="button"
+                    className="fixed inset-0 z-[60] bg-kedar-navy/50 backdrop-blur-sm"
+                    onClick={closeAddressPanel}
+                    aria-label="Close delivery address"
+                  />
+                  <aside
+                    aria-label="Delivery address"
+                    className="fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between border-b border-kedar-navy/10 px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-5 w-5 text-kedar-gold" />
+                        <h2 className="font-serif text-lg font-semibold text-kedar-navy">Delivery address</h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={closeAddressPanel}
+                        className="rounded-lg p-2 text-kedar-navy/60 hover:bg-kedar-cream"
+                        aria-label="Close"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto px-5 py-4">
+                      <DeliveryAddressStep
+                        key={addressPanelKey}
+                        token={token}
+                        user={user}
+                        selectedId={addressId}
+                        onSelect={(id) => {
+                          setAddressId(id);
+                          setErrors((errs) => ({ ...errs, address: undefined }));
+                        }}
+                        onEditingChange={setAddressFormOpen}
+                        onSelectedAddress={setAddress}
+                      />
+                    </div>
+                    <div className="border-t border-kedar-navy/10 px-5 py-4">
+                      {addressFormOpen || !address ? (
+                        <p className="rounded-xl bg-kedar-cream px-3 py-3 text-center text-sm text-kedar-navy/70">
+                          Save your delivery address above to continue.
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={closeAddressPanel}
+                          className="btn-primary flex w-full items-center justify-center gap-2"
+                        >
+                          <MapPin className="h-4 w-4" /> Deliver to this address
+                        </button>
+                      )}
+                    </div>
+                  </aside>
+                </div>,
+                document.body,
+                )}
+              </>
+            ) : (
+              <div className="rounded-xl bg-kedar-cream px-4 py-4 text-sm text-kedar-navy/75">
+                <p className="font-medium text-kedar-navy">Delivery address</p>
+                <p className="mt-1">
+                  Log in with your mobile number to add your delivery address. It is saved to your account, so you
+                  enter it only once and can add more addresses later.
+                </p>
+              </div>
+            )}
+            {/* The pincode message above already says why; do not repeat it */}
+            {errors.address && !(address && !addressFormOpen && pincodeCheck?.serviceable === false) && (
+              <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{errors.address}</p>
+            )}
+          </div>
+
+          <div>
             <div>
               <label htmlFor="prebook-notes" className={LABEL}>
                 Delivery note <span className="text-kedar-navy/40">(optional)</span>

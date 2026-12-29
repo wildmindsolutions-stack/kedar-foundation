@@ -22,8 +22,10 @@ export function prebookProductKey(p: Pick<PrebookProduct, 'name' | 'packSize'>) 
 
 export interface PrebookCustomer {
   name: string;
+  /** Always the mobile number the customer verified by OTP */
   phone: string;
-  email: string;
+  /** Number the delivery person calls, when the receiver is not the account holder */
+  contactPhone?: string;
   address: string;
   city: string;
   state: string;
@@ -39,6 +41,8 @@ export interface PrebookReceipt {
   status: string;
   name: string;
   phone: string;
+  /** The receiver's own number, when it differs from the account's */
+  contactPhone?: string | null;
   email: string | null;
   address: string;
   city: string;
