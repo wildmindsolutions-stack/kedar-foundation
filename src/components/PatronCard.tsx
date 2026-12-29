@@ -17,6 +17,9 @@ export function PatronCard({ patron }: { patron: PatronProfile }) {
       <div>
         <h3 className="font-serif text-2xl font-bold text-kedar-navy">{patron.name}</h3>
         <p className="mt-1 text-sm font-semibold text-kedar-gold-dark">{patron.designation}</p>
+        {patron.subtitle && (
+          <p className="mt-1 text-sm text-kedar-navy">{patron.subtitle}</p>
+        )}
         {patron.affiliation && (
           <p className="mt-1 text-sm italic leading-relaxed text-kedar-navy/70">{patron.affiliation}</p>
         )}

@@ -436,6 +436,7 @@ export interface PatronProfile {
   id: string;
   name: string;
   designation: string;
+  subtitle?: string;
   affiliation?: string;
   image: string;
   bio: string;
@@ -445,7 +446,8 @@ export const PATRONS: PatronProfile[] = [
   {
     id: 'patron-piyush-patel',
     name: 'Piyush Patel',
-    designation: 'Distinguished Donor & Chairman (FISANA)',
+    designation: 'Philanthropic Partner',
+    subtitle: 'Distinguished Donor & Chairman (FISANA)',
     affiliation: 'Federation of Indo-American Seniors Association of North America (FISANA)',
     image: '/images/leadership/piyush-patel.jpg',
     bio: 'Mr. Piyush Patel is a New Jersey-based entrepreneur, investor, and philanthropist with diverse interests across technology, hospitality, and real estate, committed to business growth and community development.',
